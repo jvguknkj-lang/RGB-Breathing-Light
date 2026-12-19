@@ -91,7 +91,7 @@ int main(void)
   MX_GPIO_Init();
   MX_TIM3_Init();
   MX_TIM1_Init();
-/* USER CODE BEGIN 2 */
+  /* USER CODE BEGIN 2 */
 
 uint8_t color = 0;       // 当前颜色
 uint8_t debouncing = 0;  // 消抖标志
@@ -120,12 +120,14 @@ uint16_t lastCount = (uint16_t)__HAL_TIM_GET_COUNTER(&htim1);
 int32_t pending = 0;
 int32_t maxDuty = 50;  // 初始最大占空比 50%
 
-/* USER CODE END 2 */
+  /* USER CODE END 2 */
 
-/* USER CODE BEGIN WHILE */
+  /* Infinite loop */
+  /* USER CODE BEGIN WHILE */
 while (1)
 {
     /* USER CODE END WHILE */
+
     /* USER CODE BEGIN 3 */
 
     uint32_t now = HAL_GetTick();
@@ -197,7 +199,7 @@ while (1)
         phase = (phase + 1U) % 200U;
     }
 }
-/* USER CODE END 3 */
+  /* USER CODE END 3 */
 }
 
 /**
