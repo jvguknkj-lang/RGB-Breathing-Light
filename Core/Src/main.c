@@ -90,6 +90,7 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_TIM3_Init();
+  MX_TIM1_Init();
 /* USER CODE BEGIN 2 */
 
 uint8_t color = 0;       // 当前颜色
@@ -109,6 +110,15 @@ if (HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1) != HAL_OK ||
 {
     Error_Handler();
 }
+
+if (HAL_TIM_Encoder_Start(&htim1, TIM_CHANNEL_ALL) != HAL_OK)
+{
+    Error_Handler();
+}
+
+uint16_t lastCount = (uint16_t)__HAL_TIM_GET_COUNTER(&htim1);
+int32_t pending = 0;
+int32_t maxDuty = 50;  // 初始最大占空比 50%
 
 /* USER CODE END 2 */
 
@@ -156,9 +166,20 @@ while (1)
     {
         stepTime = now;
 
-        // 计算当前亮度
-        uint32_t duty =
-            (phase <= 100U) ? phase : 200U - phase;
+        uint16_t count = (uint16_t)__HAL_TIM_GET_COUNTER(&htim1);
+        int16_t delta = (int16_t)(count - lastCount);
+        lastCount = count;
+
+        pending += delta;
+        int32_t steps = pending / 4;
+        pending %= 4;
+
+        maxDuty += steps * 5;
+        if (maxDuty > 100) maxDuty = 100;
+        if (maxDuty < 10)  maxDuty = 10;
+
+        uint32_t wave = (phase <= 100U) ? phase : 200U - phase;
+        uint32_t duty = wave * (uint32_t)maxDuty / 100U;
 
         // 红灯
         __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_3,
