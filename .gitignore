@@ -1,0 +1,10 @@
+build
+mx.scratch
+!.settings
+# Local editor files and build products
+.vscode/
+CMakeUserPresets.json
+*.elf
+*.hex
+*.bin
+*.map
