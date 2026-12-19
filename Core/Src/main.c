@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "tim.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -88,17 +89,36 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
- /* USER CODE BEGIN 2 */
+  MX_TIM3_Init();
+  MX_TIM1_Init();
+/* USER CODE BEGIN 2 */
 
-uint8_t color = 0;       // 0灭，1红，2绿，3蓝
-uint8_t lightOn = 0;     // 当前亮灭状态
-uint8_t debouncing = 0;  // 是否正在消抖
+uint8_t color = 0;       // 当前颜色
+uint8_t debouncing = 0;  // 消抖标志
 
 uint32_t keyTime = 0;    // 按键计时
-uint32_t blinkTime = 0;  // 闪烁计时
+uint32_t stepTime = 0;   // 亮度更新计时
+uint32_t phase = 0;      // 呼吸灯变化阶段
 
 GPIO_PinState lastKey =
     HAL_GPIO_ReadPin(KEY2_GPIO_Port, KEY2_Pin);
+
+// 启动三路PWM
+if (HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1) != HAL_OK ||
+    HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2) != HAL_OK ||
+    HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_3) != HAL_OK)
+{
+    Error_Handler();
+}
+
+if (HAL_TIM_Encoder_Start(&htim1, TIM_CHANNEL_ALL) != HAL_OK)
+{
+    Error_Handler();
+}
+
+uint16_t lastCount = (uint16_t)__HAL_TIM_GET_COUNTER(&htim1);
+int32_t pending = 0;
+int32_t maxDuty = 50;  // 初始最大占空比 50%
 
 /* USER CODE END 2 */
 
@@ -109,9 +129,8 @@ while (1)
     /* USER CODE BEGIN 3 */
 
     uint32_t now = HAL_GetTick();
-    uint8_t refresh = 0;
 
-    // ========== 任务1：接收按键中断通知 ==========
+    // ========== 任务1：接收按键中断 ==========
     if (keyChanged)
     {
         keyChanged = 0;
@@ -119,8 +138,8 @@ while (1)
         debouncing = 1;
     }
 
-    // ========== 任务2：非阻塞按键消抖 ==========
-    if (debouncing && (now - keyTime >= 20U))
+    // ========== 任务2：按键消抖与颜色切换 ==========
+    if (debouncing && now - keyTime >= 20U)
     {
         GPIO_PinState key =
             HAL_GPIO_ReadPin(KEY2_GPIO_Port, KEY2_Pin);
@@ -129,44 +148,53 @@ while (1)
         {
             debouncing = 0;
 
-            // 确认按键按下
             if (lastKey == GPIO_PIN_SET &&
                 key == GPIO_PIN_RESET)
             {
-                color = (color + 1) % 4;
+                color = (color + 1U) % 4U;
 
-                lightOn = (color != 0);
-                blinkTime = now;
-                refresh = 1;
+                // 切换颜色后重新开始呼吸
+                phase = 0;
             }
 
             lastKey = key;
         }
     }
 
-    // ========== 任务3：非阻塞闪烁 ==========
-    if (color != 0 && (now - blinkTime >= 500U))
+    // ========== 任务3：呼吸灯控制 ==========
+    if (now - stepTime >= 10U)
     {
-        blinkTime = now;
+        stepTime = now;
 
-        lightOn = !lightOn;
+        uint16_t count = (uint16_t)__HAL_TIM_GET_COUNTER(&htim1);
+        int16_t delta = (int16_t)(count - lastCount);
+        lastCount = count;
 
-        refresh = 1;
-    }
+        pending += delta;
+        int32_t steps = pending / 4;
+        pending %= 4;
 
-    // ========== 任务4：更新LED ==========
-    if (refresh)
-    {
-        uint8_t led = lightOn ? color : 0;
+        maxDuty += steps * 5;
+        if (maxDuty > 100) maxDuty = 100;
+        if (maxDuty < 10)  maxDuty = 10;
 
-        HAL_GPIO_WritePin(LED_R_GPIO_Port, LED_R_Pin,
-            led == 1 ? GPIO_PIN_SET : GPIO_PIN_RESET);
+        uint32_t wave = (phase <= 100U) ? phase : 200U - phase;
+        uint32_t duty = wave * (uint32_t)maxDuty / 100U;
 
-        HAL_GPIO_WritePin(LED_G_GPIO_Port, LED_G_Pin,
-            led == 2 ? GPIO_PIN_SET : GPIO_PIN_RESET);
+        // 红灯
+        __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_3,
+            color == 1 ? duty : 0);
 
-        HAL_GPIO_WritePin(LED_B_GPIO_Port, LED_B_Pin,
-            led == 3 ? GPIO_PIN_SET : GPIO_PIN_RESET);
+        // 绿灯
+        __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_2,
+            color == 2 ? duty : 0);
+
+        // 蓝灯
+        __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1,
+            color == 3 ? duty : 0);
+
+        // 更新呼吸阶段
+        phase = (phase + 1U) % 200U;
     }
 }
 /* USER CODE END 3 */

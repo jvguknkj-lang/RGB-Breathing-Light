@@ -19,6 +19,12 @@ set(CMAKE_CXX_COMPILER_ID GNU)
 # arm-none-eabi- must be part of path environment
 set(TOOLCHAIN_PREFIX                arm-none-eabi-)
 
+# The Windows linker can fail to load liblto_plugin.dll from a non-ASCII path.
+# Prefer the local junction when available, otherwise keep CubeMX's PATH lookup.
+if(CMAKE_HOST_WIN32 AND EXISTS "D:/stm-project/STM32-GCC-15.3.1-st1/bin/arm-none-eabi-gcc.exe")
+    list(PREPEND CMAKE_PROGRAM_PATH "D:/stm-project/STM32-GCC-15.3.1-st1/bin")
+endif()
+
 set(CMAKE_C_COMPILER                ${TOOLCHAIN_PREFIX}gcc)
 set(CMAKE_ASM_COMPILER              ${CMAKE_C_COMPILER})
 set(CMAKE_CXX_COMPILER              ${TOOLCHAIN_PREFIX}g++)
