@@ -17,5 +17,6 @@
         "--query-driver=D:/stm-project/STM32-GCC-15.3.1-st1/bin/arm-none-eabi-g++*",
         "--query-driver=${env:CUBE_BUNDLE_PATH}/gnu-tools-for-stm32/15.3.1+st.1/bin/arm-none-eabi-gcc*",
         "--query-driver=${env:CUBE_BUNDLE_PATH}/gnu-tools-for-stm32/15.3.1+st.1/bin/arm-none-eabi-g++*"
-    ]
+    ],
+    "stm32flash.buildDir": "build/Debug"
 }
