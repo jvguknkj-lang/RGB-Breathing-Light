@@ -88,9 +88,14 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
-  /* USER CODE BEGIN 2 */
+ /* USER CODE BEGIN 2 */
 
-uint8_t color = 0;
+uint8_t color = 0;       // 0灭，1红，2绿，3蓝
+uint8_t lightOn = 0;     // 当前亮灭状态
+uint8_t debouncing = 0;  // 是否正在消抖
+
+uint32_t keyTime = 0;    // 按键计时
+uint32_t blinkTime = 0;  // 闪烁计时
 
 GPIO_PinState lastKey =
     HAL_GPIO_ReadPin(KEY2_GPIO_Port, KEY2_Pin);
@@ -101,39 +106,67 @@ GPIO_PinState lastKey =
 while (1)
 {
     /* USER CODE END WHILE */
-
     /* USER CODE BEGIN 3 */
 
-    // 检测到按键中断
+    uint32_t now = HAL_GetTick();
+    uint8_t refresh = 0;
+
+    // ========== 任务1：接收按键中断通知 ==========
     if (keyChanged)
     {
-        // 清除标志位
         keyChanged = 0;
+        keyTime = now;
+        debouncing = 1;
+    }
 
-        // 按键消抖
-        HAL_Delay(20);
-
-        // 读取按键状态
-        GPIO_PinState now =
+    // ========== 任务2：非阻塞按键消抖 ==========
+    if (debouncing && (now - keyTime >= 20U))
+    {
+        GPIO_PinState key =
             HAL_GPIO_ReadPin(KEY2_GPIO_Port, KEY2_Pin);
 
-        // 确认按键按下
-        if (lastKey == GPIO_PIN_SET &&
-            now == GPIO_PIN_RESET)
+        if (!keyChanged)
         {
-            color = (color + 1) % 4;
+            debouncing = 0;
 
-            HAL_GPIO_WritePin(LED_R_GPIO_Port, LED_R_Pin,
-                color == 1 ? GPIO_PIN_SET : GPIO_PIN_RESET);
+            // 确认按键按下
+            if (lastKey == GPIO_PIN_SET &&
+                key == GPIO_PIN_RESET)
+            {
+                color = (color + 1) % 4;
 
-            HAL_GPIO_WritePin(LED_G_GPIO_Port, LED_G_Pin,
-                color == 2 ? GPIO_PIN_SET : GPIO_PIN_RESET);
+                lightOn = (color != 0);
+                blinkTime = now;
+                refresh = 1;
+            }
 
-            HAL_GPIO_WritePin(LED_B_GPIO_Port, LED_B_Pin,
-                color == 3 ? GPIO_PIN_SET : GPIO_PIN_RESET);
+            lastKey = key;
         }
+    }
 
-        lastKey = now;
+    // ========== 任务3：非阻塞闪烁 ==========
+    if (color != 0 && (now - blinkTime >= 500U))
+    {
+        blinkTime = now;
+
+        lightOn = !lightOn;
+
+        refresh = 1;
+    }
+
+    // ========== 任务4：更新LED ==========
+    if (refresh)
+    {
+        uint8_t led = lightOn ? color : 0;
+
+        HAL_GPIO_WritePin(LED_R_GPIO_Port, LED_R_Pin,
+            led == 1 ? GPIO_PIN_SET : GPIO_PIN_RESET);
+
+        HAL_GPIO_WritePin(LED_G_GPIO_Port, LED_G_Pin,
+            led == 2 ? GPIO_PIN_SET : GPIO_PIN_RESET);
+
+        HAL_GPIO_WritePin(LED_B_GPIO_Port, LED_B_Pin,
+            led == 3 ? GPIO_PIN_SET : GPIO_PIN_RESET);
     }
 }
 /* USER CODE END 3 */
